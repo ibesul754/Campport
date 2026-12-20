@@ -10,11 +10,22 @@ using Windows.UI.Xaml.Input;
 
 namespace CampDefenceXbox
 {
+    // DIAGNOSTIC build 1.0.3: the shell shows a plain text screen first,
+    // with NO WebView2 created. WebView2 is only created after the user
+    // presses A / clicks the button, one stage at a time with the stage
+    // name on screen. This isolates whether the startup crash is the
+    // shell itself (crash before this screen) or WebView2 creation /
+    // initialization / navigation (crash after pressing the button, at
+    // the stage shown). Known documented issue: WebView2 in a UWP Game
+    // crashes Xbox (MicrosoftEdge/WebView2Feedback#5404); the reporter
+    // found it works as an App and that even a bare new WebView2()
+    // triggers it, while other WinUI controls are fine.
     public sealed partial class MainPage : Page
     {
         private readonly DispatcherTimer _timer = new DispatcherTimer();
         private WebView2 _web;
         private bool _ready;
+        private bool _started;
 
         public MainPage()
         {
@@ -26,25 +37,35 @@ namespace CampDefenceXbox
         private void SetStatus(string text)
         {
             Status.Text = text;
-            Status.Visibility = Visibility.Visible;
+            DiagPanel.Visibility = Visibility.Visible;
         }
 
-        private async void OnLoaded(object sender, RoutedEventArgs e)
+        private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            // WebView2 is created in code, not XAML, so a failure to create
-            // it can be caught and shown instead of crashing at the splash
-            // screen. Known issue: WebView2 crashes Xbox when the package
-            // runs as a Game (Dev Mode "treat UWP apps as games"); as an
-            // App it works. See MicrosoftEdge/WebView2Feedback#5404.
+            SetStatus("DIAGNOSTIC 1.0.3: shell started, NO WebView2 yet.\n" +
+                      "If you can read this, the shell itself works.\n" +
+                      "Press A (or click) to create WebView2 step by step.");
+            StartButton.Focus(FocusState.Programmatic);
+        }
+
+        private async void OnStartClick(object sender, RoutedEventArgs e)
+        {
+            if (_started) return;
+            _started = true;
+            StartButton.IsEnabled = false;
             try
             {
-                SetStatus("CampDefence: creating WebView2...");
-                await Task.Delay(500);
+                SetStatus("Stage 1/4: creating WebView2 control (new WebView2)...");
+                await Task.Delay(1500);
                 _web = new WebView2();
-                Root.Children.Insert(0, _web);
-                Windows.UI.Xaml.Controls.Canvas.SetZIndex(Status, 10);
 
-                SetStatus("CampDefence: initializing WebView2...");
+                SetStatus("Stage 2/4: adding WebView2 to the page...");
+                await Task.Delay(1500);
+                Root.Children.Insert(0, _web);
+                Windows.UI.Xaml.Controls.Canvas.SetZIndex(DiagPanel, 10);
+
+                SetStatus("Stage 3/4: EnsureCoreWebView2Async (starting Edge runtime)...");
+                await Task.Delay(1500);
                 await _web.EnsureCoreWebView2Async();
                 var core = _web.CoreWebView2;
                 if (core == null) throw new InvalidOperationException("CoreWebView2 is null after EnsureCoreWebView2Async");
@@ -56,17 +77,20 @@ namespace CampDefenceXbox
                 core.NavigationCompleted += (s, args) =>
                 {
                     _ready = args.IsSuccess;
-                    if (args.IsSuccess) Status.Visibility = Visibility.Collapsed;
-                    else SetStatus("CampDefence: navigation failed: " + args.WebErrorStatus);
+                    if (args.IsSuccess) DiagPanel.Visibility = Visibility.Collapsed;
+                    else SetStatus("Stage 4/4 failed: navigation error " + args.WebErrorStatus +
+                                   "\nScreenshot this and send it.");
                 };
                 core.ProcessFailed += (s, args) =>
-                    SetStatus("CampDefence: WebView2 process failed: " + args.ProcessFailedKind + " / " + args.Reason +
+                    SetStatus("WebView2 process failed: " + args.ProcessFailedKind + " / " + args.Reason +
                               "\nScreenshot this and send it.");
                 core.WebMessageReceived += (s, args) =>
                 {
                     try { SetStatus(args.TryGetWebMessageAsString()); } catch { }
                 };
-                SetStatus("CampDefence: loading game...");
+
+                SetStatus("Stage 4/4: navigating to the game...");
+                await Task.Delay(1500);
                 _web.Source = new Uri("https://campdefence.local/index.html");
                 _web.Focus(FocusState.Programmatic);
 
@@ -76,10 +100,9 @@ namespace CampDefenceXbox
             }
             catch (Exception ex)
             {
-                SetStatus("CampDefence failed to start WebView2.\n" +
-                          "If Dev Mode treats UWP apps as games, turn that OFF " +
-                          "(WebView2 crashes Xbox in Game classification).\n\n" +
-                          ex.GetType().Name + " 0x" + ex.HResult.ToString("X8") + "\n" + ex.Message);
+                SetStatus("WebView2 failed at the stage shown before this message.\n\n" +
+                          ex.GetType().Name + " 0x" + ex.HResult.ToString("X8") + "\n" + ex.Message +
+                          "\nScreenshot this and send it.");
             }
         }
 
