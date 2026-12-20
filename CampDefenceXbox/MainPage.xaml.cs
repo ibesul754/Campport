@@ -42,6 +42,7 @@ namespace CampDefenceXbox
                 await Task.Delay(500);
                 _web = new WebView2();
                 Root.Children.Insert(0, _web);
+                Windows.UI.Xaml.Controls.Canvas.SetZIndex(Status, 10);
 
                 SetStatus("CampDefence: initializing WebView2...");
                 await _web.EnsureCoreWebView2Async();
@@ -59,7 +60,12 @@ namespace CampDefenceXbox
                     else SetStatus("CampDefence: navigation failed: " + args.WebErrorStatus);
                 };
                 core.ProcessFailed += (s, args) =>
-                    SetStatus("CampDefence: WebView2 process failed: " + args.ProcessFailedKind + " / " + args.Reason);
+                    SetStatus("CampDefence: WebView2 process failed: " + args.ProcessFailedKind + " / " + args.Reason +
+                              "\nScreenshot this and send it.");
+                core.WebMessageReceived += (s, args) =>
+                {
+                    try { SetStatus(args.TryGetWebMessageAsString()); } catch { }
+                };
                 SetStatus("CampDefence: loading game...");
                 _web.Source = new Uri("https://campdefence.local/index.html");
                 _web.Focus(FocusState.Programmatic);
