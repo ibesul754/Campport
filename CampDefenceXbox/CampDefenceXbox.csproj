@@ -24,6 +24,8 @@
     <AppxBundlePlatforms>x64</AppxBundlePlatforms>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
     <AppxPackageDir>..\AppPackages\</AppxPackageDir>
+    <!-- .NET Native (Release) requires the AOT runtime identifiers listed for NuGet restore -->
+    <RuntimeIdentifiers>win10-x64;win10-x64-aot;win10-aot</RuntimeIdentifiers>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
     <DebugType>pdbonly</DebugType>

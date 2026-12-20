@@ -65,6 +65,22 @@ jobs:
           Export-PfxCertificate -Cert $cert -FilePath CampDefenceXbox\dev.pfx -Password $pwd
           Export-Certificate -Cert $cert -FilePath dev.cer
           echo "THUMB=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+      - name: NuGet restore
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          msbuild CampDefenceXbox\CampDefenceXbox.csproj /t:Restore /v:m /p:Configuration=Release /p:Platform=x64 2>&1 | Tee-Object -FilePath restore.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $errs = @(Select-String -Path restore.log -Pattern 'error' | Select-Object -First 15)
+            if ($errs.Count -eq 0) { $errs = @(Get-Content restore.log -Tail 15 | ForEach-Object { [pscustomobject]@{ Line = $_ } }) }
+            foreach ($e in $errs) {
+              $line = ($e.Line.Trim() -replace '%','%25')
+              if ($line.Length -gt 400) { $line = $line.Substring(0,400) }
+              Write-Host "::error::$line"
+            }
+            exit $code
+          }
       - name: Build MSIX (Release x64)
         shell: pwsh
         run: |
@@ -90,3 +106,4 @@ jobs:
             AppPackages/**
             dev.cer
             build.log
+            restore.log
