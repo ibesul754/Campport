@@ -12,11 +12,15 @@ namespace CampDefenceXbox
         public App()
         {
             InitializeComponent();
-            // Full screen from the first launch: without this the Xbox
-            // window stayed at a quarter of a 4K screen (1920x1080
-            // logical bounds, pointer confined to that quarter).
-            ApplicationView.PreferredLaunchWindowingMode =
-                ApplicationViewWindowingMode.FullScreen;
+            // Optional on Xbox: PreferredLaunchWindowingMode may throw
+            // NotSupportedException (0x80131515) there. Never let an
+            // optional windowing call stop startup.
+            try
+            {
+                ApplicationView.PreferredLaunchWindowingMode =
+                    ApplicationViewWindowingMode.FullScreen;
+            }
+            catch { }
             // Do NOT silently swallow startup exceptions: with
             // Handled=true and no UI, a navigation failure leaves the
             // app hanging forever on the splash screen (Microsoft docs
@@ -60,9 +64,18 @@ namespace CampDefenceXbox
         {
             try
             {
-                var view = ApplicationView.GetForCurrentView();
-                view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
-                if (!view.IsFullScreenMode) view.TryEnterFullScreenMode();
+                // Each optional windowing call guarded separately:
+                // SetDesiredBoundsMode/TryEnterFullScreenMode can throw
+                // NotSupportedException on Xbox; log and continue.
+                try
+                {
+                    var view = ApplicationView.GetForCurrentView();
+                    try { view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow); }
+                    catch (Exception ex) { StartupLog.Add("SetDesiredBoundsMode: " + ex.GetType().Name); }
+                    try { if (!view.IsFullScreenMode) view.TryEnterFullScreenMode(); }
+                    catch (Exception ex) { StartupLog.Add("TryEnterFullScreenMode: " + ex.GetType().Name); }
+                }
+                catch (Exception ex) { StartupLog.Add("GetForCurrentView: " + ex.GetType().Name); }
 
                 var frame = Window.Current.Content as Frame ?? new Frame();
                 Window.Current.Content = frame;
@@ -74,5 +87,15 @@ namespace CampDefenceXbox
                 ShowError(ex);
             }
         }
+    }
+
+    // Stage log shown on the status screen; optional-call failures
+    // are recorded here instead of stopping startup.
+    internal static class StartupLog
+    {
+        private static readonly System.Collections.Generic.List<string> Lines =
+            new System.Collections.Generic.List<string>();
+        public static void Add(string line) { Lines.Add(line); }
+        public static string Text => string.Join("\n", Lines);
     }
 }

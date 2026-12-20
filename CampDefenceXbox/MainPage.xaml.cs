@@ -33,7 +33,8 @@ namespace CampDefenceXbox
         {
             InitializeComponent();
             Loaded += OnLoaded;
-            Application.Current.RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested;
+            try { Application.Current.RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested; }
+            catch { }
         }
 
         private void SetStatus(string text)
@@ -44,14 +45,29 @@ namespace CampDefenceXbox
 
         private async void OnLoaded(object sender, RoutedEventArgs e)
         {
-            var view = ApplicationView.GetForCurrentView();
-            view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
-            if (!view.IsFullScreenMode) view.TryEnterFullScreenMode();
-            var b = view.VisibleBounds;
-            var dpi = DisplayInformation.GetForCurrentView().LogicalDpi;
-            SetStatus("1.0.4: shell started, starting game automatically...\n" +
-                      "Window " + (int)b.Width + "x" + (int)b.Height +
-                      " @ " + (int)dpi + " dpi, fullscreen=" + view.IsFullScreenMode);
+            // Guard every optional call separately (Xbox throws
+            // NotSupportedException 0x80131515 for some of these);
+            // record the stage and keep starting the game.
+            string info = "";
+            try
+            {
+                var view = ApplicationView.GetForCurrentView();
+                try { view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow); }
+                catch (Exception ex) { StartupLog.Add("MainPage SetDesiredBoundsMode: " + ex.GetType().Name); }
+                try { if (!view.IsFullScreenMode) view.TryEnterFullScreenMode(); }
+                catch (Exception ex) { StartupLog.Add("MainPage TryEnterFullScreenMode: " + ex.GetType().Name); }
+                try
+                {
+                    var b = view.VisibleBounds;
+                    var dpi = DisplayInformation.GetForCurrentView().LogicalDpi;
+                    info = "Window " + (int)b.Width + "x" + (int)b.Height +
+                           " @ " + (int)dpi + " dpi, fullscreen=" + view.IsFullScreenMode;
+                }
+                catch (Exception ex) { StartupLog.Add("VisibleBounds/DPI: " + ex.GetType().Name); }
+            }
+            catch (Exception ex) { StartupLog.Add("MainPage GetForCurrentView: " + ex.GetType().Name); }
+            SetStatus("1.0.5: shell started, starting game automatically...\n" + info +
+                      (StartupLog.Text.Length > 0 ? "\n" + StartupLog.Text : ""));
             StartButton.Focus(FocusState.Programmatic);
             await Task.Delay(2000);
             OnStartClick(this, null);
@@ -117,8 +133,14 @@ namespace CampDefenceXbox
 
         private async void OnTick(object sender, object e)
         {
-            if (!_ready || _web?.CoreWebView2 == null || Gamepad.Gamepads.Count == 0) return;
-            var r = Gamepad.Gamepads[0].GetCurrentReading();
+            if (!_ready || _web?.CoreWebView2 == null) return;
+            Windows.Gaming.Input.GamepadReading r;
+            try
+            {
+                if (Gamepad.Gamepads.Count == 0) return;
+                r = Gamepad.Gamepads[0].GetCurrentReading();
+            }
+            catch { return; }
             string F(double v) => v.ToString("0.000", CultureInfo.InvariantCulture);
             var js = "window.__hostGamepad && window.__hostGamepad({" +
                 $"lx:{F(r.LeftThumbstickX)},ly:{F(r.LeftThumbstickY)}," +

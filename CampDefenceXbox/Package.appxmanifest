@@ -4,7 +4,7 @@
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   IgnorableNamespaces="uap mp">
-  <Identity Name="CampDefence.Xbox" Publisher="CN=CampDefenceDev" Version="1.0.4.0" ProcessorArchitecture="x64" />
+  <Identity Name="CampDefence.Xbox" Publisher="CN=CampDefenceDev" Version="1.0.5.0" ProcessorArchitecture="x64" />
   <mp:PhoneIdentity PhoneProductId="2fb8d9a9-1b1f-4119-af13-e1e5081f0e8b" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>CampDefence</DisplayName>
