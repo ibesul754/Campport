@@ -9,6 +9,8 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.ViewManagement;
 using Windows.Graphics.Display;
+using Windows.ApplicationModel;
+using Windows.Foundation;
 
 namespace CampDefenceXbox
 {
@@ -49,6 +51,8 @@ namespace CampDefenceXbox
             // NotSupportedException 0x80131515 for some of these);
             // record the stage and keep starting the game.
             string info = "";
+            try { ApplicationView.PreferredLaunchViewSize = new Size(1920, 1080); }
+            catch (Exception ex) { StartupLog.Add("PreferredLaunchViewSize: " + ex.GetType().Name); }
             try
             {
                 var view = ApplicationView.GetForCurrentView();
@@ -66,7 +70,7 @@ namespace CampDefenceXbox
                 catch (Exception ex) { StartupLog.Add("VisibleBounds/DPI: " + ex.GetType().Name); }
             }
             catch (Exception ex) { StartupLog.Add("MainPage GetForCurrentView: " + ex.GetType().Name); }
-            SetStatus("1.0.5: shell started, starting game automatically...\n" + info +
+            SetStatus("1.0.6: shell started, starting game automatically...\n" + info +
                       (StartupLog.Text.Length > 0 ? "\n" + StartupLog.Text : ""));
             StartButton.Focus(FocusState.Programmatic);
             await Task.Delay(2000);
@@ -82,7 +86,12 @@ namespace CampDefenceXbox
             {
                 SetStatus("Stage 1/4: creating WebView2 control (new WebView2)...");
                 await Task.Delay(1500);
-                _web = new WebView2();
+                _web = new WebView2
+                {
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    Margin = new Thickness(0)
+                };
 
                 SetStatus("Stage 2/4: adding WebView2 to the page...");
                 await Task.Delay(1500);
@@ -97,26 +106,49 @@ namespace CampDefenceXbox
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.IsZoomControlEnabled = false;
+                string wwwPath = Package.Current.InstalledLocation.Path + "\\www";
+                bool indexExists = false;
+                try { indexExists = System.IO.File.Exists(wwwPath + "\\index.html"); } catch { }
+                StartupLog.Add("www=" + wwwPath + " index.html=" + indexExists);
                 core.SetVirtualHostNameToFolderMapping(
-                    "campdefence.local", "www", CoreWebView2HostResourceAccessKind.Allow);
+                    "campdefence.example", wwwPath, CoreWebView2HostResourceAccessKind.Allow);
+                try
+                {
+                    await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                        "window.addEventListener('error',function(e){try{window.chrome.webview.postMessage('PAGEERR:'+(e.message||e.type)+' @ '+(e.filename||'')+':'+(e.lineno||''));}catch(x){}});" +
+                        "window.addEventListener('unhandledrejection',function(e){try{window.chrome.webview.postMessage('PAGEREJECT:'+(e.reason&&e.reason.message||e.reason));}catch(x){}});" +
+                        "try{window.chrome.webview.postMessage('DOC_CREATED:'+location.href);}catch(x){}");
+                }
+                catch (Exception ex) { StartupLog.Add("AddScript: " + ex.GetType().Name); }
                 core.NavigationCompleted += (s, args) =>
                 {
                     _ready = args.IsSuccess;
-                    if (args.IsSuccess) DiagPanel.Visibility = Visibility.Collapsed;
-                    else SetStatus("Stage 4/4 failed: navigation error " + args.WebErrorStatus +
-                                   "\nScreenshot this and send it.");
+                    SetStatus("NavigationCompleted success=" + args.IsSuccess +
+                              " error=" + args.WebErrorStatus +
+                              "\nsource=" + core.Source +
+                              "\ntitle=" + core.DocumentTitle +
+                              "\nWaiting for game page milestones (PAGE_LOADED / ENGINE_START / GAME_READY)..." +
+                              (StartupLog.Text.Length > 0 ? "\n" + StartupLog.Text : ""));
                 };
                 core.ProcessFailed += (s, args) =>
                     SetStatus("WebView2 process failed: " + args.ProcessFailedKind + " / " + args.Reason +
                               "\nScreenshot this and send it.");
                 core.WebMessageReceived += (s, args) =>
                 {
-                    try { SetStatus(args.TryGetWebMessageAsString()); } catch { }
+                    try
+                    {
+                        string msg = args.TryGetWebMessageAsString();
+                        if (msg != null && msg.StartsWith("GAME_READY"))
+                            DiagPanel.Visibility = Visibility.Collapsed;
+                        else
+                            SetStatus(msg);
+                    }
+                    catch { }
                 };
 
                 SetStatus("Stage 4/4: navigating to the game...");
                 await Task.Delay(1500);
-                _web.Source = new Uri("https://campdefence.local/index.html");
+                _web.Source = new Uri("https://campdefence.example/index.html");
                 _web.Focus(FocusState.Programmatic);
 
                 _timer.Interval = TimeSpan.FromMilliseconds(16);

@@ -120,6 +120,7 @@ body {
  window.addEventListener('unhandledrejection',function(e){show('unhandledrejection: '+(e.reason&&e.reason.message||e.reason));});
  document.addEventListener('webglcontextlost',function(e){show('WebGL context lost');},true);
  window.__showError=show;
+ try{window.chrome.webview.postMessage('PAGE_LOADED:'+location.href+' '+innerWidth+'x'+innerHeight+' dpr='+devicePixelRatio);}catch(e){}
 })();
 </script>
 <script src="index.js"></script>
@@ -212,6 +213,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
+		try{window.chrome.webview.postMessage('ENGINE_START');}catch(e){}
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
@@ -223,8 +225,9 @@ const engine = new Engine(GODOT_CONFIG);
 				}
 			},
 		}).then(() => {
+			try{window.chrome.webview.postMessage('GAME_READY');}catch(e){}
 			setStatusMode('hidden');
-		}, displayFailureNotice);
+		}, function(err){try{window.chrome.webview.postMessage('GAME_FAIL:'+(err&&err.message||err));}catch(e){} displayFailureNotice(err);});
 	}
 }());
 		</script>

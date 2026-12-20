@@ -2,8 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid x:Name="Root" Background="Black">
-        <StackPanel x:Name="DiagPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="60">
-            <TextBlock x:Name="Status" Foreground="White" FontSize="30"
+        <StackPanel x:Name="DiagPanel" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0" Background="#CC000000" Padding="24">
+            <TextBlock x:Name="Status" Foreground="White" FontSize="20"
                        HorizontalAlignment="Center" TextWrapping="Wrap"
                        TextAlignment="Center"
                        Text="1.0.4: shell started, starting game automatically..." />
