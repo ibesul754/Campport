@@ -2,7 +2,7 @@ name: build-msix
 on: [workflow_dispatch, push]
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022  # VS2022 + UWP tools; windows-latest is VS2026 which lacks UWP C# targets (v18.0 import fails)
     steps:
       - uses: actions/checkout@v4
       - name: Decode base64 images (pushed as text)
@@ -55,6 +55,8 @@ jobs:
             Write-Host "$name decoded into $p, SHA-256 OK"
           }
       - uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
       - name: Create self-signed test certificate
         shell: pwsh
         run: |
@@ -65,10 +67,26 @@ jobs:
           echo "THUMB=$($cert.Thumbprint)" >> $env:GITHUB_ENV
       - name: Build MSIX (Release x64)
         shell: pwsh
-        run: msbuild CampDefenceXbox\CampDefenceXbox.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:AppxPackageSigningEnabled=true /p:PackageCertificateKeyFile=dev.pfx /p:PackageCertificatePassword=campdefence /p:PackageCertificateThumbprint=$env:THUMB /p:UapAppxPackageBuildMode=SideloadOnly
+        run: |
+          $ErrorActionPreference = 'Continue'
+          msbuild CampDefenceXbox\CampDefenceXbox.csproj /restore /v:m /p:Configuration=Release /p:Platform=x64 /p:AppxPackageSigningEnabled=true /p:PackageCertificateKeyFile=dev.pfx /p:PackageCertificatePassword=campdefence /p:UapAppxPackageBuildMode=SideloadOnly 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $errs = @(Select-String -Path build.log -Pattern 'error' | Select-Object -First 15)
+            if ($errs.Count -eq 0) { $errs = @(Get-Content build.log -Tail 15 | ForEach-Object { [pscustomobject]@{ Line = $_ } }) }
+            foreach ($e in $errs) {
+              $line = ($e.Line.Trim() -replace '%','%25')
+              if ($line.Length -gt 400) { $line = $line.Substring(0,400) }
+              Write-Host "::error::$line"
+            }
+            exit $code
+          }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: CampDefence-Xbox-MSIX
+          if-no-files-found: ignore
           path: |
             AppPackages/**
             dev.cer
+            build.log
