@@ -10,7 +10,7 @@
     <AssemblyName>CampDefenceXbox</AssemblyName>
     <DefaultLanguage>ar</DefaultLanguage>
     <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
-    <TargetPlatformVersion>10.0.26100.0</TargetPlatformVersion>
+    <TargetPlatformVersion>10.0.19041.0</TargetPlatformVersion>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <MinimumVisualStudioVersion>17</MinimumVisualStudioVersion>
     <FileAlignment>512</FileAlignment>
@@ -26,6 +26,7 @@
     <AppxPackageDir>..\AppPackages\</AppxPackageDir>
     <!-- .NET Native (Release) requires the AOT runtime identifiers listed for NuGet restore -->
     <RuntimeIdentifiers>win10-x64;win10-x64-aot;win10-aot</RuntimeIdentifiers>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
     <DebugType>pdbonly</DebugType>
@@ -46,7 +47,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform"><Version>6.2.14</Version></PackageReference>
     <PackageReference Include="Microsoft.UI.Xaml"><Version>2.8.7</Version></PackageReference>
-    <PackageReference Include="Microsoft.Web.WebView2"><Version>1.0.3179.45</Version></PackageReference>
+    <!-- Microsoft.Web.WebView2 comes transitively via Microsoft.UI.Xaml (WinUI 2) at its compatible version; a direct newer reference breaks UWP restore/build -->
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
 </Project>
