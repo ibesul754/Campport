@@ -97,12 +97,50 @@ jobs:
             }
             exit $code
           }
+      - name: Collect install files (package + certificate + dependencies)
+        if: success()
+        shell: pwsh
+        run: |
+          # Xbox has no Microsoft.UI.Xaml.2.8 framework preinstalled, so the
+          # dependency .appx files must be uploaded in Device Portal together
+          # with the main package. MSBuild emits them under
+          # AppPackages\<name>_Test\Dependencies\x64\ -- collect everything
+          # needed into one flat install\ folder so nothing is missed.
+          New-Item -ItemType Directory -Force install | Out-Null
+          $pkg = Get-ChildItem AppPackages -Recurse -File -Include *.msix,*.appx |
+            Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
+            Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $pkg) { throw "Main package not found under AppPackages" }
+          Copy-Item $pkg.FullName install\
+          Copy-Item dev.cer install\
+          $deps = @(Get-ChildItem AppPackages -Recurse -File -Include *.appx,*.msix |
+            Where-Object { $_.FullName -match '\\Dependencies\\x64\\' })
+          if ($deps.Count -eq 0) {
+            # Fallback: pull framework packages straight from NuGet cache / SDK
+            $nuget = Join-Path $env:USERPROFILE ".nuget\packages"
+            $deps = @(Get-ChildItem $nuget -Recurse -File -Filter "Microsoft.UI.Xaml.2.8.appx" -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'x64' })
+            $deps += @(Get-ChildItem "C:\Program Files (x86)\Microsoft SDKs\Windows Kits\10\Extension SDKs" -Recurse -File -Filter "Microsoft.VCLibs.x64*.appx" -ErrorAction SilentlyContinue | Select-Object -First 1)
+          }
+          if ($deps.Count -eq 0) { throw "No dependency packages found; Xbox install would fail with 0x80073cf3" }
+          foreach ($d in $deps) { Copy-Item $d.FullName install\ -Force; Write-Host "Dependency: $($d.Name)" }
+          $readme = @(
+            "تثبيت Camp Defence على Xbox Dev Mode:",
+            "1. افتح Device Portal من المتصفح.",
+            "2. Add app / Install package واختر ملف .msix الرئيسي.",
+            "3. عند طلب الشهادة اختر dev.cer.",
+            "4. أضف كل ملفات .appx الأخرى في هذا المجلد كتبعيات (Dependencies) قبل الضغط على Install.",
+            "بدون التبعيات يفشل التثبيت بخطأ 0x80073cf3 لأن إطار Microsoft.UI.Xaml.2.8 غير موجود على الجهاز."
+          ) -join "`r`n"
+          Set-Content -Path install\اقرأني-التثبيت.txt -Value $readme -Encoding UTF8
+          Get-ChildItem install | ForEach-Object { Write-Host "install\$($_.Name)  $($_.Length) bytes" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: CampDefence-Xbox-MSIX
           if-no-files-found: ignore
           path: |
+            install/**
             AppPackages/**
             dev.cer
             build.log
