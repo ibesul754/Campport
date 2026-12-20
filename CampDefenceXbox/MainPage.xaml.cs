@@ -7,10 +7,12 @@ using Windows.Gaming.Input;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.ViewManagement;
+using Windows.Graphics.Display;
 
 namespace CampDefenceXbox
 {
-    // DIAGNOSTIC build 1.0.3: the shell shows a plain text screen first,
+    // build 1.0.4: the shell shows a plain text screen first,
     // with NO WebView2 created. WebView2 is only created after the user
     // presses A / clicks the button, one stage at a time with the stage
     // name on screen. This isolates whether the startup crash is the
@@ -40,12 +42,19 @@ namespace CampDefenceXbox
             DiagPanel.Visibility = Visibility.Visible;
         }
 
-        private void OnLoaded(object sender, RoutedEventArgs e)
+        private async void OnLoaded(object sender, RoutedEventArgs e)
         {
-            SetStatus("DIAGNOSTIC 1.0.3: shell started, NO WebView2 yet.\n" +
-                      "If you can read this, the shell itself works.\n" +
-                      "Press A (or click) to create WebView2 step by step.");
+            var view = ApplicationView.GetForCurrentView();
+            view.SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
+            if (!view.IsFullScreenMode) view.TryEnterFullScreenMode();
+            var b = view.VisibleBounds;
+            var dpi = DisplayInformation.GetForCurrentView().LogicalDpi;
+            SetStatus("1.0.4: shell started, starting game automatically...\n" +
+                      "Window " + (int)b.Width + "x" + (int)b.Height +
+                      " @ " + (int)dpi + " dpi, fullscreen=" + view.IsFullScreenMode);
             StartButton.Focus(FocusState.Programmatic);
+            await Task.Delay(2000);
+            OnStartClick(this, null);
         }
 
         private async void OnStartClick(object sender, RoutedEventArgs e)

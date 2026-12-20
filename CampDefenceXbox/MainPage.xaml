@@ -6,8 +6,8 @@
             <TextBlock x:Name="Status" Foreground="White" FontSize="30"
                        HorizontalAlignment="Center" TextWrapping="Wrap"
                        TextAlignment="Center"
-                       Text="DIAGNOSTIC 1.0.3: shell started, NO WebView2 yet. If you can read this, the shell itself works. Press A (or click) to create WebView2 step by step." />
-            <Button x:Name="StartButton" Content="Create WebView2"
+                       Text="1.0.4: shell started, starting game automatically..." />
+            <Button x:Name="StartButton" Content="Start now"
                     FontSize="28" Margin="0,40,0,0" Padding="40,16"
                     HorizontalAlignment="Center" Click="OnStartClick" />
         </StackPanel>
