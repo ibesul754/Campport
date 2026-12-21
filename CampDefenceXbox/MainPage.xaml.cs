@@ -35,14 +35,33 @@ namespace CampDefenceXbox
         {
             InitializeComponent();
             Loaded += OnLoaded;
+            Window.Current.SizeChanged += (s, e) => SizeWebToWindow();
             try { Application.Current.RequiresPointerMode = ApplicationRequiresPointerMode.WhenRequested; }
             catch { }
         }
 
+        private readonly System.Collections.Generic.List<string> _lines =
+            new System.Collections.Generic.List<string>();
         private void SetStatus(string text)
         {
-            Status.Text = text;
+            if (string.IsNullOrWhiteSpace(text)) text = "(empty status ignored)";
+            _lines.Add(text);
+            if (_lines.Count > 14) _lines.RemoveRange(0, _lines.Count - 14);
+            Status.Text = string.Join("\n", _lines);
             DiagPanel.Visibility = Visibility.Visible;
+        }
+        private void SizeWebToWindow()
+        {
+            try
+            {
+                var b = Window.Current.Bounds;
+                Root.Width = b.Width; Root.Height = b.Height;
+                if (_web != null) { _web.Width = b.Width; _web.Height = b.Height; }
+                SetStatus("SIZE window=" + (int)b.Width + "x" + (int)b.Height +
+                          " root=" + (int)Root.ActualWidth + "x" + (int)Root.ActualHeight +
+                          (_web == null ? "" : " web=" + (int)_web.ActualWidth + "x" + (int)_web.ActualHeight));
+            }
+            catch (Exception ex) { SetStatus("SIZE failed: " + ex.GetType().Name); }
         }
 
         private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -70,7 +89,7 @@ namespace CampDefenceXbox
                 catch (Exception ex) { StartupLog.Add("VisibleBounds/DPI: " + ex.GetType().Name); }
             }
             catch (Exception ex) { StartupLog.Add("MainPage GetForCurrentView: " + ex.GetType().Name); }
-            SetStatus("1.0.6: shell started, starting game automatically...\n" + info +
+            SetStatus("1.0.7: shell started, starting game automatically...\n" + info +
                       (StartupLog.Text.Length > 0 ? "\n" + StartupLog.Text : ""));
             StartButton.Focus(FocusState.Programmatic);
             await Task.Delay(2000);
@@ -96,6 +115,7 @@ namespace CampDefenceXbox
                 SetStatus("Stage 2/4: adding WebView2 to the page...");
                 await Task.Delay(1500);
                 Root.Children.Insert(0, _web);
+                SizeWebToWindow();
                 Windows.UI.Xaml.Controls.Canvas.SetZIndex(DiagPanel, 10);
 
                 SetStatus("Stage 3/4: EnsureCoreWebView2Async (starting Edge runtime)...");
@@ -138,7 +158,8 @@ namespace CampDefenceXbox
                     try
                     {
                         string msg = args.TryGetWebMessageAsString();
-                        if (msg != null && msg.StartsWith("GAME_READY"))
+                        if (string.IsNullOrWhiteSpace(msg)) { SetStatus("PAGE: (empty message ignored)"); return; }
+                        if (msg.StartsWith("GAME_READY"))
                             DiagPanel.Visibility = Visibility.Collapsed;
                         else
                             SetStatus(msg);

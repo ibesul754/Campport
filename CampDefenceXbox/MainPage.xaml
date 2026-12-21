@@ -2,11 +2,11 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid x:Name="Root" Background="Black">
-        <StackPanel x:Name="DiagPanel" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0" Background="#CC000000" Padding="24">
-            <TextBlock x:Name="Status" Foreground="White" FontSize="20"
-                       HorizontalAlignment="Center" TextWrapping="Wrap"
-                       TextAlignment="Center"
-                       Text="1.0.4: shell started, starting game automatically..." />
+        <StackPanel x:Name="DiagPanel" HorizontalAlignment="Left" MaxWidth="920" VerticalAlignment="Top" Margin="0" Background="#E6000000" Padding="24">
+            <TextBlock x:Name="Status" Foreground="White" FontSize="30"
+                       HorizontalAlignment="Left" TextWrapping="Wrap"
+                       TextAlignment="Left"
+                       Text="1.0.7 DIAG: shell XAML loaded. If you can read this, the panel is inside the visible area." />
             <Button x:Name="StartButton" Content="Start now"
                     FontSize="28" Margin="0,40,0,0" Padding="40,16"
                     HorizontalAlignment="Center" Click="OnStartClick" />
